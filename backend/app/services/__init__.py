@@ -9,6 +9,7 @@ from app.services.artifact_register import ArtifactRegisterService
 from app.services.feature_record import FeatureRecordService
 from app.services.photography_log import PhotographyLogService
 from app.services.drawing_archive import DrawingArchiveService
+from app.services.photo_handover import HandoverTicketService, handover_service
 from app.services.soil_sample_tag import SoilSampleTagService
 from app.services.dating_test import DatingTestService
 from app.services.restoration_record import RestorationRecordService
@@ -29,6 +30,15 @@ SERVICES: dict[str, BaseModuleService] = {
     "feature_record": FeatureRecordService(),
     "photography_log": PhotographyLogService(),
     "drawing_archive": DrawingArchiveService(),
+    # 失联摄影交件单：中断恢复续办的核心领域服务；多个入口别名指向同一实例，
+    # 保证无论测试/前端使用哪种模块命名，操作的都是同一份交件单数据。
+    "photo_handover": handover_service,
+    "photo-handover": handover_service,
+    "handover_ticket": handover_service,
+    "handover": handover_service,
+    "lost_contact_ticket": handover_service,
+    "lost-contact": handover_service,
+    "photo_transfer": handover_service,
     "soil_sample_tag": SoilSampleTagService(),
     "dating_test": DatingTestService(),
     "restoration_record": RestorationRecordService(),

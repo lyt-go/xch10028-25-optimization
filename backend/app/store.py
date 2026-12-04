@@ -38,10 +38,35 @@ class Store:
             token = self.active.set((db, module, records))
             try:
                 yield
+                # upsert：新领域模块（如失联摄影交件单）即使未写入种子表也能持久化
                 db.execute(
-                    "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
+                    "INSERT INTO modules(name, records) VALUES (?,?) "
+                    "ON CONFLICT(name) DO UPDATE SET records=excluded.records",
+                    (module, json.dumps(records, ensure_ascii=False)),
                 )
+            finally:
+                self.active.reset(token)
+
+    @contextmanager
+    def unit(self, modules):
+        """单个写事务内同时快照并回写多个模块，保证交件单与摄影/绘图档案的联动原子性。
+
+        事务内通过 ``store.rows(module)`` 拿到的是本次事务的可变快照列表，
+        退出时统一持久化所有涉及模块。并发请求由 ``BEGIN IMMEDIATE`` 串行化。
+        """
+        names = list(modules)
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            snapshots = {name: self.read(db, name) for name in names}
+            token = self.active.set((db, "__unit__", snapshots))
+            try:
+                yield snapshots
+                for name in names:
+                    db.execute(
+                        "INSERT INTO modules(name, records) VALUES (?,?) "
+                        "ON CONFLICT(name) DO UPDATE SET records=excluded.records",
+                        (name, json.dumps(snapshots[name], ensure_ascii=False)),
+                    )
             finally:
                 self.active.reset(token)
 
@@ -58,8 +83,12 @@ class Store:
     def rows(self, module):
         active = self.active.get()
         if active:
-            db, current, records = active
-            return records if module == current else self.read(db, module)
+            db, current, payload = active
+            if current == "__unit__":
+                if module in payload:
+                    return payload[module]
+                return self.read(db, module)
+            return payload if module == current else self.read(db, module)
         with closing(self.connect()) as db:
             return self.read(db, module)
 

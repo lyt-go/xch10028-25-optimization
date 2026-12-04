@@ -4574,5 +4574,7 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
       "pending": True,
       "abnormal": False
     }
-  ]
+  ],
+  # 失联摄影交件单：野外临时底片传输中断后的续办交件（运行期登记，初始为空）
+  "photo_handover": []
 }
